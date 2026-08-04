@@ -1,0 +1,88 @@
+---
+title: "ExpressionAnalysis.rmd"
+author: "Eylul"
+date: "2026-08-04"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(tidyverse)
+```
+```{r data-cleaning}
+metadata <- read.csv("data/metadata.csv")
+expression <- read.csv("data/expression.csv")
+
+metadata_clean <- metadata %>%
+  mutate(
+    sample_id = str_trim(sample_id),
+    group_raw = group,
+    group = str_trim(group),
+    group = if_else(tolower(group) %in% c("treatment", "treatmnt"), "Treatment", str_to_title(group))
+  )
+
+expression_clean <- expression %>%
+  mutate(SampleID = str_trim(SampleID))
+
+merged_df <- expression_clean %>%
+  inner_join(metadata_clean, by = c("SampleID" = "sample_id"))
+
+missing_in_expression <- setdiff(metadata_clean$sample_id, expression_clean$SampleID)
+```
+```{r statistical-analysis}
+final_results <- merged_df %>%
+  group_by(Gene) %>%
+  summarise(
+    N_Control = sum(group == "Control" & !is.na(Expression)),
+    N_Treatment = sum(group == "Treatmant" & !is.na(Expression)),
+    Mean_Control = mean(Expression[group == "Control"], na.rm = TRUE),
+    Mean_Treatment = mean(Expression[group == "Treatment"], na.rm = TRUE),
+    Diff_Treat_minus_Ctrl = Mean_Treatment - Mean_Control,
+    Abs_Diff = abs(Diff_Treat_minus_Ctrl),
+    P_Value = t.test(Expression ~ group)$p.value,
+  ) %>%
+  arrange(desc(Abs_Diff))
+
+knitr::kable(
+  final_results,
+  digits = 4,
+  caption = "Summary Statistics and T-Test Results per Gene (Project C)"
+)
+```
+ ## Data Quality and Limitations 
+ 
+ During the data processing and quality control stage, several key issues were identified and adressed:
+ 
+ * **Missing Sample (S020): ** Sample "S020" was present in the metadata but lacked corresponding gene expression measurement data. As a result, it was excluded during the "inner_join" step, reducing the total sample size for the treatment group.
+ * **Typo Correction (S018): ** Sample "S018" contained a typographical error in the metadata ("treatmnt). This was standardized to "Treatment" to ensure proper cohort assignment and prevent unnecessar sample loss.
+ * **Unadjusted Covariates: ** Potential confounding variables present in the metadata, such as "sex" and "batch", were not adjusted for in the primary univariable t-test analysis, which represents a potential source of confounding.
+```{r visualization}
+top_3_genes <- final_results %>%
+  head(3) %>%
+  pull(Gene)
+
+plot_data <- merged_df %>%
+  filter(Gene %in% top_3_genes)
+
+ggplot(plot_data, aes(x = group, y = Expression, fill = group)) +
+  geom_boxplot(alpha = 0.7, outlier.shape = NA) +
+  geom_jitter(width = 0.2, alpha = 0.8, size = 2) +
+  facet_wrap(~ Gene, scales = "free_y") +
+  theme_minimal() +
+  labs(
+    title = "Expression Levels of Top 3 Differentially Expressed Genes (Project C)",
+    subtitle = "Sample sizes: Control (n=10), Treatment (n=10 after fixing S018 typo)",
+    x = "Group",
+    y = "Gene Expression Level",
+    fill = "Group"
+  ) +
+  theme(
+    plot.title = element_text(face = "bold", size = 12),
+    strip.text = element_text(face = "bold", size = 10)
+  )
+```
+
+
+
+
+
