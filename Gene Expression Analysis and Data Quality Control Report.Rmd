@@ -53,9 +53,9 @@ knitr::kable(
  
  During the data processing and quality control stage, several key issues were identified and adressed:
  
- * **Missing Sample (S020): ** Sample "S020" was present in the metadata but lacked corresponding gene expression measurement data. As a result, it was excluded during the "inner_join" step, reducing the total sample size for the treatment group.
- * **Typo Correction (S018): ** Sample "S018" contained a typographical error in the metadata ("treatmnt). This was standardized to "Treatment" to ensure proper cohort assignment and prevent unnecessar sample loss.
- * **Unadjusted Covariates: ** Potential confounding variables present in the metadata, such as "sex" and "batch", were not adjusted for in the primary univariable t-test analysis, which represents a potential source of confounding.
+ * **Typo Correction (S018): ** Sample "S018" contained a typographical error in the metadata ("treatmnt). This was standardized to "Treatment" using string processing functions ("str_strim" and "str_to_title"), ensuring the sample was correctly assigned to the treatment group without data loss.
+ * **Complete Data Alignment: ** All 20 samples listed in the metadata, including "S020", were successfully matched with corresponding expression levels in "expression.csv".
+ * **Covariate Adjusment: ** Potential confounding variables present in the metadata, such as "sex" and "batch", were not adjusted for in the primary univariable analysis.
 ```{r visualization}
 top_3_genes <- final_results %>%
   head(3) %>%
@@ -70,8 +70,8 @@ ggplot(plot_data, aes(x = group, y = Expression, fill = group)) +
   facet_wrap(~ Gene, scales = "free_y") +
   theme_minimal() +
   labs(
-    title = "Expression Levels of Top 3 Differentially Expressed Genes (Project C)",
-    subtitle = "Sample sizes: Control (n=10), Treatment (n=10 after fixing S018 typo)",
+    title = "Top Differentially Expressed Genes Across Treatment Groups",
+    subtitle = "Sample sizes: Control (n=10), Treatment (n=10 after correcting S018 typo)",
     x = "Group",
     y = "Gene Expression Level",
     fill = "Group"
