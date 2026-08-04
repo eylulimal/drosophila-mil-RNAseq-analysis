@@ -1,0 +1,86 @@
+---
+title: "Gene Expression Analysis"
+author: "Eylul"
+date: "2026-08-03"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(tidyverse)
+```
+```{r}
+metadata <- read_csv("data/metadata.csv")
+expression <- read_csv("data/expression.csv")
+
+glimpse(metadata)
+glimpse(expression)
+```
+## Data Cleaning and Merging
+```{r data-cleaning} 
+ # 1. Clean group labels(tretmnt -> Treatment)
+metadata_clean <- metadata %>%
+  mutate(group = if_else(group == "treatmnt", "Treatment", group))
+
+ # 2. Handle missing values and aggregate
+expression_clean <- expression %>%
+  filter(!is.na(Expression)) %>%
+  group_by(SampleID, Gene) %>%
+  summarise(Expression = mean(Expression, .groups = "drop"))
+
+ # 3. Meerge datasets using inner join
+    merged_df <- expression_clean %>%
+      inner_join(metadata_clean, by = c("SampleID" = "sample_id"))
+
+ #  Verify non-matching rows
+cat("Number of unmerged expression rows:", nrow(expression_clean) - nrow(merged_df))
+```
+## 4. Summary Table, Group Differences, and Statistical Analysis
+```{r statistical-analysis-2}
+library(tidyverse)
+
+# Calculate group means and absolute mean differences
+  summary_table <- merged_df %>%
+    group_by(Gene, group) %>%
+    summarise(mean_expr = mean(Expression), .groups = "drop") %>%
+    pivot_wider(names_from = group, values_from = mean_expr) %>%
+    mutate(
+      Diff_Treat_minus_Ctrl = Treatment - Control,
+      Abs_Diff = abs(Diff_Treat_minus_Ctrl)
+)
+ # Perform Welch Two Sample t-test (Treatment vs Control)
+ ttest_results <- merged_df %>%
+   group_by(Gene) %>%
+   summarise(
+     p_value = t.test(Expression ~ group)$p.value,
+     .groups = "drop"
+)
+ # Combine and rank results by absolute difference
+ final_results <- summary_table %>%
+   left_join(ttest_results, by = "Gene") %>%
+   arrange(desc(Abs_Diff))
+   
+knitr::kable(final_results, digits = 4, caption = "Summar Statistics and T-Test Results per Gene")
+```
+```{r visualization}
+top_3_genes <- final_results %>% head (3) %>% pull(Gene)
+
+merged_df %>%
+  filter(Gene %in% top_3_genes) %>%
+  ggplot(aes(x = group, y = Expression, fill = group)) +
+  geom_boxplot(alpha = 0.7, outlier.shape = NA) +
+  geom_jitter(width = 0.2, siye = 2, alpha = 0.8) +
+  facet_wrap(~ Gene, scales = "free_y") +
+  theme_minimal() +
+  labs(
+    title = "Expression Levels of Top 3 Differentially Expressed Genes",
+    x = "Group", y = "Gene Expression Level",
+    fill = "Group"
+  )
+```
+ 
+
+
+
+
+
