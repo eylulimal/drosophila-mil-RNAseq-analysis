@@ -25,7 +25,8 @@ expression_clean <- expression %>%
   mutate(SampleID = str_trim(SampleID))
 
 merged_df <- expression_clean %>%
-  inner_join(metadata_clean, by = c("SampleID" = "sample_id"))
+  inner_join(metadata_clean, by = c("SampleID" = "sample_id")) %>%
+  distinct(SampleID, Gene, .keep_all = TRUE)
 
 missing_in_expression <- setdiff(metadata_clean$sample_id, expression_clean$SampleID)
 ```
@@ -33,12 +34,12 @@ missing_in_expression <- setdiff(metadata_clean$sample_id, expression_clean$Samp
 final_results <- merged_df %>%
   group_by(Gene) %>%
   summarise(
-    N_Control = sum(group == "Control" & !is.na(Expression)),
-    N_Treatment = sum(group == "Treatmant" & !is.na(Expression)),
+    N_Control = sum(group == "Control"),
+    N_Treatment = sum(group == "Treatment"),
     Mean_Control = mean(Expression[group == "Control"], na.rm = TRUE),
     Mean_Treatment = mean(Expression[group == "Treatment"], na.rm = TRUE),
-    Diff_Treat_minus_Ctrl = Mean_Treatment - Mean_Control,
-    Abs_Diff = abs(Diff_Treat_minus_Ctrl),
+    Diff_Treatment_vs_Control = Mean_Treatment - Mean_Control,
+    Abs_Diff = abs(Diff_Treatment_vs_Control),
     P_Value = t.test(Expression ~ group)$p.value,
   ) %>%
   arrange(desc(Abs_Diff))
