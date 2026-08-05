@@ -8,59 +8,48 @@ output: html_document
 knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
 library(tidyverse)
 ```
-```{r data-cleaning}
-metadata <- read.csv("data/metadata.csv")
-expression <- read.csv("data/expression.csv")
+```{r load-data}
+library(SummarizedExperiment)
+library(tidyverse)
 
-metadata_clean <- metadata %>%
-  mutate(
-    sample_id = str_trim(sample_id),
-    group = str_trim(group),
-    group = if_else(tolower(group) %in% c("treatment", "treatmnt"), "Treatment", str_to_title(group))
-  )
+se <- readRDS("data/processed/summarized_experiment.rds")
+se
+colData(se)
 
-expression_clean <- expression %>%
-  mutate(
-    SampleID =str_trim(SampleID)
-  )
+dim(assay(se))
 
-merged_df <- expression_clean %>%
-  inner_join(metadata_clean, by = c("SampleID" = "sample_id"))
+table(colData(se)$group)
 ```
-```{r statistical-analysis}
-final_results <- merged_df %>%
-  group_by(Gene) %>%
-  summarise(
-    Mean_Control = mean(Expression[group == "Control"], na.rm = TRUE),
-    Mean_Treatment = mean(Expression[group == "Treatment"], na.rm = TRUE),
-    Diff_Treat_minus_Ctrl = Mean_Treatment - Mean_Control, 
-    Abs_Diff = abs(Diff_Treat_minus_Ctrl),
-    P_Value = t.test(Expression ~ group)$p.value,
-    .groups = "drop"
-  ) %>%
-  arrange(desc(Abs_Diff))
+```{r pca-analysis}
+library(SummarizedExperiment)
+library(ggplot2)
 
-knitr::kable(final_results, digits = 4, caption = "Summary Statistics and T-Test Results per Gene (Project C)")
-```
-```{r visualization}
-top_3_genes <- final_results %>%
-  head (3) %>%
-  pull(Gene)
+counts_matrix <- as.matrix(assay(se)[[1]])
+storage.mode(counts_matrix) <- "numeric"
+log_counts <- log2(counts_matrix + 1)
 
-plot_data <- merged_df %>%
-  filter(Gene %in% top_3_genes)
+if (ncol(log_counts) > 2) {
+  pca_res <- prcomp(t(log_counts), scale. = FALSE)
 
-ggplot(plot_data, aes(x = group, y = Expression, fill = group)) +
-  geom_boxplot(alpha = 0.7, outlier.shape = NA) +
-  geom_jitter(width = 0.2, alpha = 0.8) +
-  facet_wrap(~ Gene, scales = "free_y") +
+pca_data <- data.frame(
+  PC1 = pca_res$x[, 1],
+  PC2 = pca_res$x[, 2],
+  SampleID = rownames(pca_res$x),
+  Group = colData(se)$group
+)
+
+ggplot(pca_data, aes(x = OC1, y = PC2, color = Group)) +
+  geom_point(size = 3) +
   theme_minimal() +
-  labs(
-    title = "Expression Levels of Top 3 Differentially Expressed Gene (Project C)",
-    x = "Group",
-    y = "Gene Expression Level",
-    fill = "Group"
-  )
+  labs(title = "PCA Plot - Sample Distribution", x = "PC1", y = "PC2")
+} else {
+  barplot(colSums(log_counts), main = "Total Counts per Sample", las = 2)
+}
 ```
+
+
+
+
+
 
 
