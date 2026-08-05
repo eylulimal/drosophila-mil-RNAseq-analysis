@@ -22,20 +22,22 @@ metadata_clean <- metadata %>%
   )
 
 expression_clean <- expression %>%
-  mutate(SampleID = str_trim(SampleID))
-
+ mutate(SampleID = str_trim(SampleID)) %>%
+  group_by(SampleID, Gene) %>%
+  summarise(Expression = mean(Expression, na.rm = TRUE), .groups = "drop")
+  
 merged_df <- expression_clean %>%
-  inner_join(metadata_clean, by = c("SampleID" = "sample_id")) %>%
-  distinct(SampleID, Gene, .keep_all = TRUE)
-
-missing_in_expression <- setdiff(metadata_clean$sample_id, expression_clean$SampleID)
+  inner_join(metadata_clean, by = c("SampleID" = "sample_id")) 
+  
+  
+missing_in_expression <- setdiff(metadata_clean$sample_id, expression_clean$sample_id)
 ```
 ```{r statistical-analysis}
 final_results <- merged_df %>%
   group_by(Gene) %>%
   summarise(
-    N_Control = sum(group == "Control"),
-    N_Treatment = sum(group == "Treatment"),
+    N_Control = sum(group == "Control" & !is.na(Expression)),
+    N_Treatment = sum(group == "Treatment" & !is.na(Expression)),
     Mean_Control = mean(Expression[group == "Control"], na.rm = TRUE),
     Mean_Treatment = mean(Expression[group == "Treatment"], na.rm = TRUE),
     Diff_Treatment_vs_Control = Mean_Treatment - Mean_Control,
@@ -55,7 +57,8 @@ knitr::kable(
  During the data processing and quality control stage, several key issues were identified and adressed:
  
  * **Typo Correction (S018): ** Sample "S018" contained a typographical error in the metadata ("treatmnt). This was standardized to "Treatment" using string processing functions ("str_strim" and "str_to_title"), ensuring the sample was correctly assigned to the treatment group without data loss.
- * **Complete Data Alignment: ** All 20 samples listed in the metadata, including "S020", were successfully matched with corresponding expression levels in "expression.csv".
+ * **Missing Value (S017 / IL6): ** A missing expression value was identified for sample S017 in the IL6 gene. This missing value was excluded from sample size calculations, resulting in N-9 for IL6 Treatment.
+ * **Duplicate Measurements (S020 / MYC):** duplicate measurements were identified for sample S020 in the MYC  gene. Taking the mean of these duplicate values was implemented as the most transparent analytical solution.
  * **Covariate Adjusment: ** Potential confounding variables present in the metadata, such as "sex" and "batch", were not adjusted for in the primary univariable analysis.
 ```{r visualization}
 top_3_genes <- final_results %>%
