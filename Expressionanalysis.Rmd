@@ -24,27 +24,37 @@ table(colData(se)$group)
 library(SummarizedExperiment)
 library(ggplot2)
 
-counts_matrix <- as.matrix(assay(se)[[1]])
-storage.mode(counts_matrix) <- "numeric"
-log_counts <- log2(counts_matrix + 1)
+raw_mat <- assay(se)
+if (is.list(raw_mat)) {
+  counts_matrix <- matrix(as.numeric(unlist(raw_mat)), nrow = 8, ncol = 20)
+  dimnames(counts_matrix) <- dimnames(raw_mat)
+} else {
+  counts_matrix <- as.matrix(raw_mat)
+  storage.mode(counts_matrix) <- "numeric"
+}
 
-if (ncol(log_counts) > 2) {
-  pca_res <- prcomp(t(log_counts), scale. = FALSE)
+log_counts <- log2(counts_matrix + 1)
+log_counts[is.na(log_counts)] <- 0
+
+pca_res <- prcomp(t(log_counts), scale. = FALSE)
 
 pca_data <- data.frame(
   PC1 = pca_res$x[, 1],
   PC2 = pca_res$x[, 2],
-  SampleID = rownames(pca_res$x),
-  Group = colData(se)$group
+  sample_id = rownames(pca_res$x),
+  group = as.character(colData(se)$group)
 )
 
-ggplot(pca_data, aes(x = OC1, y = PC2, color = Group)) +
+ggplot(pca_data, aes(x = PC1, y = PC2, color = group, label = sample_id)) +
   geom_point(size = 3) +
+  geom_text(vjust = -0.8, size = 3, show.legend = FALSE) +
   theme_minimal() +
-  labs(title = "PCA Plot - Sample Distribution", x = "PC1", y = "PC2")
-} else {
-  barplot(colSums(log_counts), main = "Total Counts per Sample", las = 2)
-}
+  labs(
+    title = "PCA Plot - All 20 Samples",
+    x = paste0("PC1 (", round(summary(pca_res)$importance[2, 1] * 100, 1), "%)"),
+    y = paste0("PC2 (", round(summary(pca_res)$importance[2, 2] * 100, 1), "%)")
+  )
+
 ```
 
 

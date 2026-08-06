@@ -2,27 +2,29 @@ library(SummarizedExperiment)
 library(tidyr)
 library(dplyr)
 
-counts_wide <- tidyr::pivot_wider(
-  data = expression,
-  names_from = SampleID,
-  values_from = Expression
-)
-  
+raw_expr <- read.csv("data/expression.csv")
+metadata <- read.csv("data/metadata.csv")
 
-counts_mat <- as.matrix(counts_wide[, -1])
-rownames(counts_mat) <- counts_wide$Gene
+expr_clean <- raw_expr %>%
+  pivot_wider(names_from = sample_id, values_from = count_value, values_fn = sum)
 
-col_df <- as.data.frame(col_data)
-rownames(col_df) <- col_df$sample_id
+expr_df <- as.data.frame(expr_clean)
+rownames(expr_df) <- expr_df[, 1]
+counts_matrix <- as.matrix(expr_df[, -1])
+storage.mode(counts_matrix) <- "numeric"
 
-counts_mat <- counts_mat[, rownames(col_df)]
+col_data <- as.data.frame(metadata)
+rownames(col_data) <- col_data$sample_id
+
+row_data <- data.frame(gene_id = rownames(counts_matrix))
+rownames(row_data) <- rownames(counts_matrix)
 
 se <- SummarizedExperiment(
-  assays = list(counts = counts_mat),
-  colData = col_df
+  assays = list(counts = counts_matrix),
+  colData = col_data,
+  rowData = row_data
 )
 
-dir.create("data/processed", recursive = TRUE, showWarnings = FALSE)
+dir.create("data/processed", showWarnings = FALSE, recursive = TRUE)
 saveRDS(se, file = "data/processed/summarized_experiment.rds")
 
-message("SummarizedExpreiment object succesfully created and saved!")
