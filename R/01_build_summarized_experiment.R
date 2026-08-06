@@ -1,22 +1,16 @@
 library(SummarizedExperiment)
-library(tidyr)
 library(dplyr)
-
-raw_expr <- read.csv("data/expression.csv")
-metadata <- read.csv("data/metadata.csv")
+library(tidyr)
 
 expr_clean <- raw_expr %>%
-  pivot_wider(names_from = sample_id, values_from = count_value, values_fn = sum)
+  pivot_wider(names_from = SampleID, values_from = Expression, values_fn = sum)
 
 expr_df <- as.data.frame(expr_clean)
-rownames(expr_df) <- expr_df[, 1]
+rownames(expr_df) <- expr_df$Gene
 counts_matrix <- as.matrix(expr_df[, -1])
 storage.mode(counts_matrix) <- "numeric"
 
 col_data <- as.data.frame(metadata)
-rownames(col_data) <- col_data$sample_id
-
-row_data <- data.frame(gene_id = rownames(counts_matrix))
 rownames(row_data) <- rownames(counts_matrix)
 
 se <- SummarizedExperiment(
