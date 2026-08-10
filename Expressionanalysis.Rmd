@@ -10,7 +10,7 @@ library(tidyverse)
 ```
 ```{r load-data}
 library(SummarizedExperiment)
-library(tidyverse)
+
 
 se <- readRDS("data/processed/summarized_experiment.rds")
 se
